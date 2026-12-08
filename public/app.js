@@ -370,7 +370,7 @@ function decorateSettings(initialTab){
   const toggle=(name,label,checked,help='')=>`<label class="setting-toggle"><span>${label}${help?`<small>${help}</small>`:''}</span><input type="checkbox" name="${name}" role="switch" ${checked?'checked':''}></label>`;
   content.innerHTML=`<nav class="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">${[['api','plug','API 设置'],['chat','chat','聊天'],['voice','user','语音'],['media','panel','图片与表情'],['display','panel','显示与操作']].map(([id,glyph,label])=>`<button type="button" id="settings-tab-${id}" role="tab" aria-controls="settings-${id}" aria-selected="${id==='api'}" tabindex="${id==='api'?0:-1}" data-settings-tab="${id}">${icon(glyph)}<span>${label}</span></button>`).join('')}</nav><div class="settings-panels"></div>`;
   $('.settings-panels').append(apiPanel);
-  $('.settings-panels').insertAdjacentHTML('beforeend',`<section id="settings-chat" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-chat" hidden><h3>聊天</h3>${toggle('naturalChat','自然聊天',a.naturalChat!==false,'支持连续发送和插话，由 AI 决定一次回复几条。')}${toggle('relationshipUpdates','更新 TA 对你的印象',a.relationshipUpdates!==false,'随交流逐步调整，可在角色资料中查看和修改。')}${toggle('trackProgress','跟进进行中的事情',a.trackProgress!==false,'独立记录进展，明确完成后才归入记忆。')}${toggle('readUrl','阅读消息中的链接',a.readUrl,'使用 DeepSeek 官方 deepseek-flash 时生效。')}${toggle('autoMemory','自动记忆',a.autoMemory,'从对话中提取重要信息，额外调用模型。')}<p class="settings-note">每个角色的记忆独立保存，可在角色资料的「TA 的记忆」中查看和修改。</p></section><section id="settings-voice" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-voice" hidden><h3>语音</h3><label class="field"><span>朗读音色</span><select name="voice"><option value="stella" ${a.voice!=='tide'?'selected':''}>海星 · 女声</option><option value="tide" ${a.voice==='tide'?'selected':''}>暗潮 · 男声</option></select></label><p class="settings-note">语音输入与朗读使用 DeepSeek 官方服务，按用量计费。录音停止后转成文字，检查后再发送。</p></section><section id="settings-display" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-display" hidden><h3>显示与操作</h3>${toggle('showReasoning','显示思考过程',a.showReasoning!==false,'关闭后隐藏思考内容，不影响模型是否思考。')}${toggle('showConsulted','显示查阅网页',a.showConsulted===true,'在聊天回复下列出角色查阅过的网页。')}<label class="field"><span>聊天字号</span><select name="messageSize"><option value="standard" ${a.messageSize!=='large'?'selected':''}>标准</option><option value="large" ${a.messageSize==='large'?'selected':''}>较大</option></select></label><label class="field"><span>发送快捷键</span><select name="sendKey"><option value="enter" ${a.sendKey!=='modifier'?'selected':''}>Enter 发送</option><option value="modifier" ${a.sendKey==='modifier'?'selected':''}>Ctrl / ⌘ + Enter 发送</option></select><small id="sendKeyHint"></small></label></section>`);
+  $('.settings-panels').insertAdjacentHTML('beforeend',`<section id="settings-chat" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-chat" hidden><h3>聊天</h3>${toggle('naturalChat','自然聊天',a.naturalChat!==false,'支持连续发送和插话，由 AI 决定一次回复几条。')}${toggle('relationshipUpdates','更新 TA 对你的印象',a.relationshipUpdates!==false,'随交流逐步调整，可在角色资料中查看和修改。')}${toggle('trackProgress','跟进进行中的事情',a.trackProgress!==false,'独立记录进展，明确完成后才归入记忆。')}${toggle('readUrl','阅读消息中的链接',a.readUrl,'使用 DeepSeek 官方 deepseek-flash 时生效。')}${toggle('autoMemory','自动记忆',a.autoMemory,'从对话中提取重要信息，额外调用模型。')}<p class="settings-note">每个角色的记忆独立保存，可在角色资料的「TA 的记忆」中查看和修改。</p></section><section id="settings-voice" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-voice" hidden><h3>语音</h3>${toggle('voiceEnabled','启用语音',a.voiceEnabled===true,'关闭后朗读按钮和麦克风一起隐藏，不会调用任何语音接口。')}<label class="field"><span>朗读音色（DeepSeek 官方）</span><select name="voice"><option value="stella" ${a.voice!=='tide'?'selected':''}>海星 · 女声</option><option value="tide" ${a.voice==='tide'?'selected':''}>暗潮 · 男声</option></select></label><details class="proactive-group"${((a.tts&&a.tts.url)||(a.tts&&a.tts.hasKey))?' open':''}><summary>MiniMax 语音 ▾</summary><p class="settings-note">填好这几项就用 MiniMax 朗读；留空则回落到 DeepSeek 官方语音。</p><label class="field"><span>接口地址</span><input name="ttsUrl" maxlength="500" value="${esc(a.tts?.url||'')}" placeholder="https://api.minimax.chat/v1/t2a_v2?GroupId=你的GroupId"></label><label class="field"><span>API Key</span><input name="ttsKey" type="password" maxlength="1000" autocomplete="new-password" placeholder="${a.tts?.hasKey?'已保存 · 留空保持不变':'输入 MiniMax Key'}"></label><label class="field"><span>模型</span><input name="ttsModel" maxlength="120" value="${esc(a.tts?.model||'speech-01-turbo')}" placeholder="speech-01-turbo"></label><label class="field"><span>音色 ID</span><input name="ttsVoiceId" maxlength="120" value="${esc(a.tts?.voiceId||'')}" placeholder="例如 female-shaonv"></label><div class="field-row"><label class="field"><span>语速</span><input name="ttsSpeed" type="number" min="0.5" max="4" step="0.1" value="${esc(a.tts?.speed??1)}"></label><label class="field"><span>语调</span><input name="ttsPitch" type="number" min="-10" max="10" step="1" value="${esc(a.tts?.pitch??0)}"></label></div></details><p class="settings-note">麦克风转写与 DeepSeek 朗读按用量计费。录音停止后转成文字，检查后再发送。</p></section><section id="settings-display" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-display" hidden><h3>显示与操作</h3>${toggle('showReasoning','显示思考过程',a.showReasoning!==false,'关闭后隐藏思考内容，不影响模型是否思考。')}${toggle('showConsulted','显示查阅网页',a.showConsulted===true,'在聊天回复下列出角色查阅过的网页。')}<label class="field"><span>聊天字号</span><select name="messageSize"><option value="standard" ${a.messageSize!=='large'?'selected':''}>标准</option><option value="large" ${a.messageSize==='large'?'selected':''}>较大</option></select></label><label class="field"><span>发送快捷键</span><select name="sendKey"><option value="enter" ${a.sendKey!=='modifier'?'selected':''}>Enter 发送</option><option value="modifier" ${a.sendKey==='modifier'?'selected':''}>Ctrl / ⌘ + Enter 发送</option></select><small id="sendKeyHint"></small></label></section>`);
   const mediaSettings=state.settings.media;
   let mediaDirty=false;
   const frequencyOptions=(value,inherit=false)=>[...(inherit?[['','跟随全局']]:[]),['never','从来不发'],['occasionally','偶尔'],['often','经常'],['frequently','频繁']].map(([key,label])=>`<option value="${key}" ${key===value?'selected':''}>${label}</option>`).join('');
@@ -414,7 +414,7 @@ function decorateSettings(initialTab){
     validateProactiveForm(selectTab);
     if(apiDirty){selectTab('api');if(!$('#modalForm').reportValidity())throw new Error('请完成 API 配置后保存。');await apiSave(f);}
     if(apiDirty||f.get('voice')!==a.voice)stopSpeech();
-    state=await api('/api/preferences',{method:'PUT',body:{naturalChat:f.has('naturalChat'),trackProgress:f.has('trackProgress'),relationshipUpdates:f.has('relationshipUpdates'),readUrl:f.has('readUrl'),autoMemory:f.has('autoMemory'),showReasoning:f.has('showReasoning'),showConsulted:f.has('showConsulted'),voice:f.get('voice'),messageSize:f.get('messageSize'),sendKey:f.get('sendKey')}});
+    state=await api('/api/preferences',{method:'PUT',body:{naturalChat:f.has('naturalChat'),trackProgress:f.has('trackProgress'),relationshipUpdates:f.has('relationshipUpdates'),readUrl:f.has('readUrl'),autoMemory:f.has('autoMemory'),showReasoning:f.has('showReasoning'),showConsulted:f.has('showConsulted'),voice:f.get('voice'),voiceEnabled:f.has('voiceEnabled'),tts:{url:f.get('ttsUrl'),key:f.get('ttsKey'),model:f.get('ttsModel'),voiceId:f.get('ttsVoiceId'),speed:f.get('ttsSpeed'),pitch:f.get('ttsPitch')},messageSize:f.get('messageSize'),sendKey:f.get('sendKey')}});
     state=await api('/api/proactive/settings',{method:'PUT',body:readProactiveForm(f)});
     for(const c of state.characters){const enabled=f.has(`proactive-character-${c.id}`);if(enabled!==Boolean(c.proactiveEnabled))await api(`/api/characters/${encodeURIComponent(c.id)}`,{method:'PUT',body:{proactiveEnabled:enabled}});}
     await refresh();toast('设置已保存');
@@ -642,13 +642,37 @@ function characterModal(edit=false,draft=null,info={}){
 }
 function playerModal(local=false){
   const c=active();if(local&&!c)return;const id=c?.id;const p=local?(c.playerOverride??state.settings.player):state.settings.player;
-  openModal(local?'专属玩家人设':'全局玩家人设',`<p class="form-note">${local?'这份人设只在当前对话生效，完整覆盖全局人设；不会与全局人设重复叠加。':'所有对话默认使用此人设。'}</p>${local?`<label class="check-field"><input type="checkbox" name="useGlobal" ${c.playerOverride?'':'checked'}><span>沿用全局人设<small>关闭后使用下方专属人设。</small></span></label>`:''}${field('希望被怎样称呼','name',p.name,{required:true,max:40})}${field('你的人设','persona',p.persona,{type:'textarea',max:3000,placeholder:'可以写性格、生活背景，以及你希望怎样相处…'})}`,async f=>{
-    const value={name:f.get('name'),persona:f.get('persona'),avatar:p.avatar||''};
+  let avatarDraft=p.avatar||'';
+  const paintAvatar=()=>{
+    const box=$('#playerAvatarPreview');if(!box)return;
+    const shown=$('[name="name"]')?.value||p.name;
+    box.innerHTML=avatarDraft?`<img src="${esc(avatarDraft)}" alt="">`:`<span class="avatar-initial">${esc(initials(shown))}</span>`;
+    const clear=$('#playerAvatarClear');if(clear)clear.hidden=!avatarDraft;
+  };
+  const avatarField=`<div class="field"><span>我的头像</span><div class="avatar-options"><div id="playerAvatarPreview" class="avatar plum small"></div><label class="avatar-upload">上传头像<input type="file" id="playerAvatarFile" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="button secondary" id="playerAvatarClear" hidden>清除头像</button></div><small>显示在聊天里你这一侧的消息旁边；不设置就用名字的首字。</small></div>`;
+  openModal(local?'专属玩家人设':'全局玩家人设',`<p class="form-note">${local?'这份人设只在当前对话生效，完整覆盖全局人设；不会与全局人设重复叠加。':'所有对话默认使用此人设。'}</p>${local?`<label class="check-field"><input type="checkbox" name="useGlobal" ${c.playerOverride?'':'checked'}><span>沿用全局人设<small>关闭后使用下方专属人设。</small></span></label>`:''}${avatarField}${field('希望被怎样称呼','name',p.name,{required:true,max:40})}${field('你的人设','persona',p.persona,{type:'textarea',max:3000,placeholder:'可以写性格、生活背景，以及你希望怎样相处…'})}`,async f=>{
+    const value={name:f.get('name'),persona:f.get('persona'),avatar:avatarDraft};
     if(local)await api(`/api/characters/${id}`,{method:'PUT',body:{playerOverride:f.has('useGlobal')?null:value}});
     else await api('/api/settings',{method:'PUT',body:{player:value}});
     await refresh();renderHeader();renderDetails();renderMessages();toast('人设已保存');
   });
-  if(local){const update=()=>{const checked=$('[name="useGlobal"]').checked;['name','persona'].forEach(name=>$(`[name="${name}"]`).disabled=checked);};$('[name="useGlobal"]').onchange=update;update();}
+  const fileInput=$('#playerAvatarFile');
+  if(fileInput)fileInput.onchange=e=>{
+    const picked=e.target.files?.[0];if(!picked)return;
+    if(!['image/png','image/jpeg','image/webp'].includes(picked.type)||picked.size>1000000){toast('请选择小于 1 MB 的 PNG、JPG 或 WebP 图片');e.target.value='';return;}
+    const reader=new FileReader();
+    reader.onload=async()=>{
+      try{avatarDraft=await fitAvatar(String(reader.result||''));paintAvatar();toast('头像已就绪，保存后生效');}
+      catch(error){toast(error.message||'头像处理失败，请换一张。');}
+    };
+    reader.onerror=()=>toast('头像读取失败，请重新选择。');
+    reader.readAsDataURL(picked);
+  };
+  const clearInput=$('#playerAvatarClear');
+  if(clearInput)clearInput.onclick=()=>{avatarDraft='';if(fileInput)fileInput.value='';paintAvatar();};
+  const nameField=$('[name="name"]');if(nameField)nameField.addEventListener('input',paintAvatar);
+  paintAvatar();
+  if(local){const update=()=>{const checked=$('[name="useGlobal"]').checked;['name','persona'].forEach(name=>$(`[name="${name}"]`).disabled=checked);if(fileInput)fileInput.disabled=checked;if(clearInput)clearInput.disabled=checked;};$('[name="useGlobal"]').onchange=update;update();}
 }
 function memoryModal(memory){
   const id=activeId;if(!id)return;
@@ -771,7 +795,7 @@ async function runChat(id,body,snapshot,submittedDraft=null){
     }
   }
   try{
-    const response=await fetch(base+'/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Companion':'1'},body:JSON.stringify({...body,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}),signal:run.controller.signal});
+    const response=await fetch(base+'/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Companion':'1'},body:JSON.stringify({...body,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,timezoneOffset:-new Date().getTimezoneOffset()}),signal:run.controller.signal});
     if(!response.ok){const data=await response.json();throw new Error(data.error);}
     const reader=response.body.getReader(),decoder=new TextDecoder();
     for(;;){
@@ -877,8 +901,11 @@ function renderTools(){
   $('#webToggle').disabled=!web||isSending()||preferencesBusy;$('#webToggle').title=web?'搜索与抓取按服务商用量计费':'联网搜索需要 DeepSeek 官方 deepseek-flash';
   $('#thinkingMode').disabled=!deep||isSending()||preferencesBusy||recordingBusy;
   if($('#thinkingMode').disabled)toggleThinkingMenu(false);
-  $('#voiceInput').disabled=!deep||!a.hasKey||isSending()||!activeId||recordingBusy&&!recording;
-  document.body.classList.toggle('speech-available',deep&&Boolean(a.hasKey));
+  const tts=a.tts||{},ttsReady=Boolean(tts.url&&tts.hasKey&&tts.voiceId),voiceOn=a.voiceEnabled===true;
+  const speechReady=voiceOn&&(ttsReady||(deep&&Boolean(a.hasKey)));
+  $('#voiceInput').disabled=!speechReady||isSending()||!activeId||recordingBusy&&!recording;
+  $('#voiceInput').hidden=!speechReady;
+  document.body.classList.toggle('speech-available',speechReady);
 }
 async function savePreference(value){
   if(preferencesBusy||isSending())return;preferencesBusy=true;renderTools();

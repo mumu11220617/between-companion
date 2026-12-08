@@ -180,3 +180,4 @@ button[data-mention-member] { border:0; padding:0; user-select:none; -webkit-tou
 button[data-mention-member] img { pointer-events:none }
 .mention-menu { max-height:50dvh; overflow:auto }
 .mention-menu button { min-height:44px }
+.usage-line{margin-top:6px;color:var(--muted);font-size:11px;letter-spacing:.2px;opacity:.9}

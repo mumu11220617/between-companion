@@ -4,7 +4,7 @@ import {drawingTag} from './visual-identity.js';
 import {generateCharacterDraft,characterSources,draftBrief,retryDraftPortrait} from './character-draft.js';
 import http from 'node:http';
 import {trackingStore} from './tracking.js';
-import {usageLedger} from './usage.js';
+import {usageLedger,normalizeWindows,defaultPricingWindows} from './usage.js';
 import {backupService} from './backup.js';
 import {messageSplitter, naturalParts, exampleFields} from './natural.js';
 import {completeObject} from './structured.js';
@@ -127,7 +127,7 @@ export function createApp({store=createStore(), allowTestHost=false, loadAsset=f
       const lastMessage=preview||(last?.metadata?.media?'['+last.metadata.media.label+']':'');
       return {...c,lastMessage,memoryCount:store.memories(c.id).length};
     });
-    return {settings:{...settings,media:media.config(),proactive:proactive.config(),api:{...settings.api,apiKey:undefined,hasKey:Boolean(settings.api.apiKey)}},characters,groups:groups.list()};
+    return {settings:{...settings,media:media.config(),proactive:proactive.config(),api:{...settings.api,apiKey:undefined,hasKey:Boolean(settings.api.apiKey),tts:settings.api.tts?{...settings.api.tts,key:undefined,hasKey:Boolean(settings.api.tts.key)}:undefined}},characters,groups:groups.list()};
   };
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -180,9 +180,15 @@ export function createApp({store=createStore(), allowTestHost=false, loadAsset=f
       if(path==='/api/desktop-instance' && req.method==='GET' && runtimeInfo)return json(res,runtimeInfo);
       if(path==='/api/usage'&&req.method==='GET')return json(res,ledger.summary());
       if(path==='/api/usage/pricing'&&req.method==='PUT'){
-        const b=await readBody(req),settings=store.settings();
-        for(const k of ['input','output','cached'])if(!Number.isFinite(b[k])||b[k]<0||b[k]>100000)throw fail('请输入有效的每百万 token 单价。');
-        settings.pricing??={};const a=settings.api;settings.pricing[a.provider+'|'+a.baseUrl+'|'+a.model]={input:b.input,output:b.output,cached:b.cached};store.saveSettings(settings);return json(res,ledger.summary());
+        const b=await readBody(req),settings=store.settings(),a=settings.api,key=a.provider+'|'+a.baseUrl+'|'+a.model;
+        const money=value=>{const n=Number(value);if(!Number.isFinite(n)||n<0||n>100000)throw fail('请输入有效的每百万 token 单价（0 到 100000）。');return n;};
+        const tier=value=>({input:money(value?.input??0),cached:money(value?.cached??0),output:money(value?.output??0)});
+        settings.pricing??={};
+        // 峰谷两档；只传旧格式时按同一价处理，历史账目不受影响。
+        settings.pricing[key]=(b.peak||b.offpeak)?{peak:tier(b.peak),offpeak:tier(b.offpeak)}:tier(b);
+        if(b.windows!==undefined)settings.pricingWindows=normalizeWindows({peak:b.windows,weekendOffPeak:settings.pricingWindows?.weekendOffPeak!==false});
+        if(typeof b.weekendOffPeak==='boolean')settings.pricingWindows={...normalizeWindows(settings.pricingWindows||defaultPricingWindows),weekendOffPeak:b.weekendOffPeak};
+        store.saveSettings(settings);return json(res,ledger.summary());
       }
       if(path==='/api/backup/export'&&req.method==='POST')return json(res,backups.exportData(await readBody(req)));
       if(path==='/api/backup/preview'&&req.method==='POST')return json(res,backups.preview(await readBody(req,128*1024*1024)));
@@ -265,6 +271,17 @@ export function createApp({store=createStore(), allowTestHost=false, loadAsset=f
         if('messageSize' in b){if(!['standard','large'].includes(b.messageSize))throw fail('聊天字号无效。');s.api.messageSize=b.messageSize;}
         if('thinkingEffort' in b){if(!['low','high','max'].includes(b.thinkingEffort))throw fail('思考强度无效。');s.api.thinkingEffort=b.thinkingEffort;}
         if('voice' in b){if(!['stella','tide'].includes(b.voice))throw fail('音色无效。');s.api.voice=b.voice;}
+        if('voiceEnabled' in b){if(typeof b.voiceEnabled!=='boolean')throw fail('语音开关格式错误。');s.api.voiceEnabled=b.voiceEnabled;}
+        if('tts' in b){
+          const t=b.tts&&typeof b.tts==='object'?b.tts:{};
+          const url=text(t.url,500);
+          if(url&&!/^https?:\/\//i.test(url))throw fail('语音地址需要以 http:// 或 https:// 开头。');
+          const rawKey=typeof t.key==='string'?t.key.trim():'';
+          const speed=Number(t.speed),pitch=Number(t.pitch);
+          s.api.tts={url,key:rawKey||s.api.tts?.key||'',model:text(t.model,120),voiceId:text(t.voiceId,120),
+            speed:Number.isFinite(speed)?Math.min(4,Math.max(.5,speed)):1,
+            pitch:Number.isFinite(pitch)?Math.min(10,Math.max(-10,pitch)):0};
+        }
         store.saveSettings(s);return json(res,snapshot());
       }
       if(path==='/api/transcribe' && req.method==='POST') {
@@ -360,7 +377,7 @@ export function createApp({store=createStore(), allowTestHost=false, loadAsset=f
             const api=store.settings().api;
             const parts=m.metadata?.dialogueFormatted?[m.content]:naturalParts(m.content,api.naturalChat);
             if(b.part!==undefined&&(!Number.isInteger(b.part)||!parts[b.part]))throw fail('这段回复不存在。',400);
-            const audio=await synthesize(api,b.part===undefined?parts.join('\n\n'):parts[b.part],b.index??0,controller.signal);res.writeHead(200,{'Content-Type':'audio/wav','X-Audio-Chunks':String(audio.total)});return res.end(audio.bytes);}
+            const audio=await synthesize(api,b.part===undefined?parts.join('\n\n'):parts[b.part],b.index??0,controller.signal);res.writeHead(200,{'Content-Type':audio.mime||'audio/wav','X-Audio-Chunks':String(audio.total)});return res.end(audio.bytes);}
           finally {controllers.delete(controller);}
         }
         if(resource==='attachments'&&req.method==='POST'&&item){

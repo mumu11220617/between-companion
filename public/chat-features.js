@@ -11,12 +11,23 @@ export function replySpeaker(m,speaking=false,part=null) {
   const label=speaking?'停止朗读':'朗读';
   return `<button type="button" class="inline-speaker" data-speak-reply="${esc(m.id)}" ${part===null?'':`data-speech-part="${part}"`} aria-label="${label}" title="${label}" aria-pressed="${speaking}">${speechControl(speaking)}</button>`;
 }
+export function usageLine(usage){
+  if(!usage)return '';
+  const input=Number(usage.prompt_tokens)||0,output=Number(usage.completion_tokens)||0;
+  if(!input&&!output)return '';
+  const cached=Math.min(input,Number(usage.prompt_cache_hit_tokens??usage.prompt_tokens_details?.cached_tokens)||0);
+  const missed=Math.max(0,input-cached);
+  const percent=input?Math.round(cached/input*1000)/10:0;
+  const estimated=usage.estimated?' · 估算值':'';
+  return `<div class="usage-line" title="缓存命中：${cached.toLocaleString()} token；未命中：${missed.toLocaleString()} token；输出：${output.toLocaleString()} token">缓存命中 ${percent}% · 命中 ${cached.toLocaleString()} · 未命中 ${missed.toLocaleString()}${estimated}</div>`;
+}
 export function replyExtras(m) {
   if(m.role!=='assistant')return '';
   const meta=m.metadata||{},reason=meta.reasoning||meta.providerResponse?.reasoning_content;
   const sources=(list,label,css='')=>list?.length?`<details class="sources${css}"><summary>${label} · ${list.length}</summary><ol>${list.filter(c=>url(c.url)).map(c=>`<li><a href="${esc(url(c.url))}" target="_blank" rel="noopener noreferrer">${esc(c.title||c.url)}</a><small>${esc(new URL(c.url).hostname)}</small></li>`).join('')}</ol></details>`:'';
-  if (!reason && !meta.citations?.length && !meta.consulted?.length) return '';
-  return `<div class="reply-extras">${reason?`<details class="reasoning"><summary>思考过程</summary><div>${esc(reason)}</div></details>`:''}${sources(meta.citations,'引用来源')}${sources(meta.consulted,'查阅网页',' consulted-pages')}</div>`;
+  const usage=usageLine(meta.usage);
+  if (!reason && !meta.citations?.length && !meta.consulted?.length && !usage) return '';
+  return `<div class="reply-extras">${reason?`<details class="reasoning"><summary>思考过程</summary><div>${esc(reason)}</div></details>`:''}${sources(meta.citations,'引用来源')}${sources(meta.consulted,'查阅网页',' consulted-pages')}${usage}</div>`;
 }
 export function wavFromSamples(parts,rate){
   const length=parts.reduce((n,p)=>n+p.length,0),source=new Float32Array(length);let cursor=0;for(const part of parts){source.set(part,cursor);cursor+=part.length;}

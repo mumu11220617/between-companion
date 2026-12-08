@@ -108,7 +108,7 @@ export async function listModels(api) {
 }
 
 export function provider(api, signal, {onUsage=()=>{}}={}) {
-  async function request(messages, {stream=false,maxTokens=api.outputTokens,json=false,formatFallback=false}={}) {
+  async function request(messages, {stream=false,maxTokens=api.outputTokens,json=false,formatFallback=false,usageFallback=false}={}) {
     if(!api.apiKey || !api.model) throw new Error('请先在 API 设置中填写密钥和模型名称。');
     const model=api.models?.find(m=>m.id===api.model);
     if(maxTokens == null && api.provider==='deepseek')maxTokens=model?.maxOutputTokens || 393216;
@@ -126,6 +126,9 @@ export function provider(api, signal, {onUsage=()=>{}}={}) {
       }
     }
     const payload={model:api.model,messages:wire,stream};
+    // 流式请求默认不回传 usage，也就拿不到缓存命中数；DeepSeek 与 OpenAI 官方都支持这个开关。
+    // 网关可能不认识它，报错时在下面自动退回不带该参数的请求。
+    if(stream&&!usageFallback&&(api.provider==='deepseek'||/api\.openai\.com/.test(api.baseUrl||'')))payload.stream_options={include_usage:true};
     if(json)payload.response_format={type:'json_object'};
     if(maxTokens != null)payload.max_tokens=maxTokens;
     // Background extraction/summary tasks should not consume their small budget on hidden reasoning.
@@ -157,6 +160,7 @@ export function provider(api, signal, {onUsage=()=>{}}={}) {
         detail=await validationDetail(response,api.apiKey);
         if(checkImages&&rejectsImageInput(detail))throw Object.assign(new Error('当前模型不支持图片输入。'),{code:'MODEL_IMAGE_UNSUPPORTED'});
         if(checkFormat&&/response_format|json_object/i.test(detail)&&/unsupported|not support|not permitted|unrecognized|unknown|不支持/i.test(detail))return request(messages,{stream,maxTokens,json:false,formatFallback:true});
+        if(payload.stream_options&&/stream_options|include_usage/i.test(detail))return request(messages,{stream,maxTokens,json,formatFallback,usageFallback:true});
       }else await response.body?.cancel();
       if(validation){
         const brief=detail.length>320?detail.slice(0,319)+'…':detail;
