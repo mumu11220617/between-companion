@@ -42,8 +42,10 @@ export function bindExtraSettings({api,state,refresh,toast}){
   const labels={chat:'聊天',memory:'记忆与事项',summary:'历史压缩',proactive:'主动联系',recall:'按需回忆',test:'连接测试',character:'角色创建',mediaPlan:'图片与表情选择',drawingPrompt:'头像与绘图提示词',socialPost:'角色动态',socialComment:'动态评论',groupChat:'群聊'};
   async function usage(){const box=$('#usageSummary');try{const data=await api('/api/usage');if(!box.isConnected)return;box.innerHTML=`<p class="settings-note">当前时段：${data.peakNow?'高峰价':'空闲价'}（按北京时间判断）</p>`+[['今天',data.today],['本月',data.month]].map(([label,v])=>`<div class="usage-row"><strong>${label}</strong><span>${v.calls} 次调用 · ${v.input.toLocaleString()} 输入 / ${v.output.toLocaleString()} 输出 token</span><small>${v.calls>v.unpriced?'已计价部分约 ¥'+v.cost.toFixed(4):'暂无可计价记录'}${v.unpriced?` · ${v.unpriced} 次未计价`:''}${v.estimated?` · ${v.estimated} 次用量估算`:''}${v.failed?` · ${v.failed} 次失败或中断`:''}</small></div>`).join('')+data.byPurpose.map(v=>`<p class="settings-note">${esc(labels[v.purpose]||v.purpose)}：${v.calls} 次 · ${(v.input+v.output).toLocaleString()} token</p>`).join('');
       const a=state.settings.api,p=data.pricing[a.provider+'|'+a.baseUrl+'|'+a.model],w=data.pricingWindows||{};
-      const box=$('#pricingBox');
-      if(box&&!box.dataset.loaded){box.dataset.loaded='1';
+      // 注意：这里不能再声明名为 box 的变量——try 块内的 const 会把上面
+      // box.innerHTML 那行的 box 变成 TDZ，整块渲染直接抛错。
+      const pricingBox=$('#pricingBox');
+      if(pricingBox&&!pricingBox.dataset.loaded){pricingBox.dataset.loaded='1';
         const put=(tier,values)=>{for(const k of ['input','cached','output']){const el=$('#price-'+tier+'-'+k);if(el&&values&&values[k]!==undefined&&values[k]!==null)el.value=values[k];}};
         if(p?.peak||p?.offpeak){put('peak',p.peak);put('offpeak',p.offpeak);}
         else if(p)put('peak',p);
