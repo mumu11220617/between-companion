@@ -27,5 +27,15 @@ def get(item):
         z.extractall(root)
     print('Ready: ' + filename, flush=True)
 
+def make_executable():
+    # zip 里不带 Unix 权限位，解压后 aapt2 / zipalign 会是不可执行的普通文件。
+    for path in root.rglob('*'):
+        if path.is_file() and path.suffix != '.zip':
+            try:
+                path.chmod(0o755)
+            except OSError:
+                pass
+
 with ThreadPoolExecutor(max_workers=2) as pool:
     list(pool.map(get, packages))
+make_executable()

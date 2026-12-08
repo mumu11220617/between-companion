@@ -15,6 +15,8 @@ AAPT2="$(find "$TOOLS" -maxdepth 3 -type f -name aapt2 | head -1 || true)"
 if [ -z "$AAPT2" ]; then echo "找不到 aapt2，请重新下载 build-tools。" >&2; exit 1; fi
 BT="$(dirname "$AAPT2")"
 echo "build-tools: $BT"
+chmod +x "$AAPT2" 2>/dev/null || true
+chmod +x "$BT/zipalign" 2>/dev/null || true
 
 rm -rf build
 mkdir -p build/classes build/dex signing ../dist
