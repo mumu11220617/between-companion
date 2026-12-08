@@ -36,7 +36,12 @@ let speechMessageId=null;
 let voicePhase='idle',voiceVersion=0,voiceRequest=null,voiceFrame=null,voiceStarted=0,voiceLastSample=0,voiceLastDraw=0;
 const voiceLevels=Array(48).fill(0),voiceLocked=new Map();
 const active=()=>state.characters.find(c=>c.id===activeId);
-const effectivePlayer=()=>active()?.playerOverride ?? state.settings.player;
+const effectivePlayer=()=>{
+  const own=active()?.playerOverride;
+  if(!own)return state.settings.player;
+  // 专属人设是完整覆盖，但头像一般不单独设置：没填时沿用全局头像，避免聊天里退回首字。
+  return own.avatar?own:{...own,avatar:state.settings.player?.avatar||''};
+};
 function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,5000);}
 async function api(path,{method='GET',body,signal}={}) {
   const response=await fetch(path,{method,signal,headers:{'Content-Type':'application/json','X-Companion':'1'},body:body===undefined?undefined:JSON.stringify(body)});

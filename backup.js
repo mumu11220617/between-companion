@@ -46,13 +46,55 @@ export function backupService(store,tracking,media=createMedia(store)){
       if(result.options.tracking){entry.tracking=tracking.list(id,true);entry.plans=store.db.prepare("SELECT event_key,title,due_at,event_at,evidence,status FROM proactive_events WHERE character_id=? AND status='pending'").all(id);}
       result.characters.push(entry);
     }
+    if(options.settings!==false){
+      const s=store.settings(),api=s.api||{};
+      result.settings={
+        player:s.player,
+        api:{provider:api.provider,baseUrl:api.baseUrl,model:api.model,apiKey:api.apiKey,contextTokens:api.contextTokens,outputTokens:api.outputTokens,models:api.models,autoMemory:api.autoMemory,webSearch:api.webSearch,readUrl:api.readUrl,thinking:api.thinking,thinkingEffort:api.thinkingEffort,voice:api.voice,voiceEnabled:api.voiceEnabled,tts:api.tts},
+        pricing:s.pricing||{},
+        pricingWindows:s.pricingWindows||null,
+      };
+    }
     if(Buffer.byteLength(JSON.stringify(result))>128*1024*1024)throw new Error('备份超过 128 MB，请减少所选角色或取消附件勾选。');
     return result;
+  }
+  // 账号与设置：备份里可选带上，导入时恢复，省去重填 Key 和人设。
+  function validateSettings(raw){
+    if(raw==null)return null;
+    if(typeof raw!=='object')bad();
+    const api=raw.api&&typeof raw.api==='object'?raw.api:{},tts=api.tts&&typeof api.tts==='object'?api.tts:{};
+    const person=raw.player&&typeof raw.player==='object'?raw.player:null;
+    const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max?v:undefined;
+    return {
+      player:person?{name:string(person.name,40,true),persona:string(person.persona||'',3000),avatar:avatar(person.avatar)}:null,
+      api:{
+        provider:['deepseek','openai'].includes(api.provider)?api.provider:'deepseek',
+        baseUrl:string(api.baseUrl||'',500,true),
+        model:string(api.model||'',120),
+        apiKey:string(api.apiKey||'',1000),
+        contextTokens:int(api.contextTokens,4096,10000000),
+        outputTokens:api.outputTokens==null?null:(Number.isSafeInteger(api.outputTokens)?api.outputTokens:undefined),
+        models:array(Array.isArray(api.models)?api.models:[],1000).map(m=>({id:string(m.id,120,true),name:string(m.name||m.id,160),contextTokens:Number.isSafeInteger(m.contextTokens)?m.contextTokens:null,maxOutputTokens:Number.isSafeInteger(m.maxOutputTokens)?m.maxOutputTokens:null})),
+        autoMemory:api.autoMemory!==false,
+        webSearch:api.webSearch!==false,
+        readUrl:api.readUrl!==false,
+        thinking:api.thinking!==false,
+        thinkingEffort:['low','high','max'].includes(api.thinkingEffort)?api.thinkingEffort:'high',
+        voice:['stella','tide'].includes(api.voice)?api.voice:'stella',
+        voiceEnabled:api.voiceEnabled===true,
+        tts:{url:string(tts.url||'',500),key:string(tts.key||'',1000),model:string(tts.model||'',120),voiceId:string(tts.voiceId||'',120),
+          speed:Number.isFinite(Number(tts.speed))?Math.min(4,Math.max(.5,Number(tts.speed))):1,
+          pitch:Number.isFinite(Number(tts.pitch))?Math.min(10,Math.max(-10,Number(tts.pitch))):0},
+      },
+      pricing:raw.pricing&&typeof raw.pricing==='object'?raw.pricing:{},
+      pricingWindows:raw.pricingWindows&&typeof raw.pricingWindows==='object'?raw.pricingWindows:null,
+    };
   }
   function validate(data){
     if(data?.format!=='between-backup'||data.version!==1)bad();
     let totalMessages=0,totalBytes=0;
-    return array(data.characters,200).map(entry=>{
+    const settings=validateSettings(data.settings);
+    const entries=array(data.characters,200).map(entry=>{
       const c=entry.character;if(!c)bad();
       const character={id:randomUUID(),name:string(c.name,40,true),origin:string(c.origin||'',150),appearance:string(c.appearance||'',2200),characterTag:string(c.characterTag||'',128),tagline:string(c.tagline||'',100),persona:string(c.persona,personaLimit,true),greeting:string(c.greeting||'',1500),...exampleFields(c),avatar:avatar(c.avatar),color:['plum','sage','rose','blue'].includes(c.color)?c.color:'plum',playerOverride:person(c.playerOverride),sources:sources(c.sources),proactiveEnabled:false};
       const ids=new Set(),messages=array(entry.messages||[],100000).map(m=>{if(!['user','assistant'].includes(m.role)||ids.has(m.id))bad();ids.add(string(m.id,100,true));totalMessages++;return {id:m.id,role:m.role,content:string(m.content,2000000),created_at:date(m.created_at),metadata:{greeting:m.metadata?.greeting===true,turnId:typeof m.metadata?.turnId==='string'?m.metadata.turnId.slice(0,100):undefined,reasoning:string(m.metadata?.reasoning||'',2000000),citations:sources(m.metadata?.citations),consulted:sources(m.metadata?.consulted),proactive:['idle','event','continuation'].includes(m.metadata?.proactive)?m.metadata.proactive:undefined}};});
@@ -74,10 +116,11 @@ export function backupService(store,tracking,media=createMedia(store)){
       const relationship=entry.relationship?relationships.validate(entry.relationship):null;
       return {character,messages,memories,tracks,plans,attachments,pictures,relationship};
     });
+    return {entries,settings};
   }
-  function preview(data){const entries=validate(data);return {characters:entries.map(e=>({name:e.character.name,messages:e.messages.length,memories:e.memories.length,tracking:e.tracks.filter(t=>t.status==='active').length,attachments:e.attachments.length+e.pictures.length,relationship:Boolean(e.relationship)})),mode:'新增角色，不覆盖现有记录；主动联系保持关闭。'};}
+  function preview(data){const {entries,settings}=validate(data);return {characters:entries.map(e=>({name:e.character.name,messages:e.messages.length,memories:e.memories.length,tracking:e.tracks.filter(t=>t.status==='active').length,attachments:e.attachments.length+e.pictures.length,relationship:Boolean(e.relationship)})),settings:Boolean(settings),mode:settings?'新增角色，并恢复账号、API Key、玩家人设、语音与单价设置。':'新增角色，不覆盖现有记录；主动联系保持关闭。'};}
   function importData(data){
-    const entries=validate(data),created=[];store.db.exec('BEGIN');
+    const {entries,settings}=validate(data),created=[];store.db.exec('BEGIN');
     try{for(const e of entries){
       const c=e.character;store.saveCharacter(c);created.push(c.id);const ids=new Map();
       for(const m of e.messages){const saved=store.addMessage(c.id,m.role,m.content,m.metadata,{historical:true});ids.set(m.id,saved.id);store.db.prepare('UPDATE messages SET created_at=? WHERE id=?').run(m.created_at,saved.id);}
@@ -96,7 +139,15 @@ export function backupService(store,tracking,media=createMedia(store)){
       store.db.prepare('DELETE FROM memories WHERE character_id=?').run(c.id);
       for(const m of e.memories){store.saveMemory(c.id,m);store.db.prepare('UPDATE memories SET updated_at=? WHERE character_id=? AND key=?').run(m.updated_at,c.id,m.key);}
       for(const p of e.plans)store.db.prepare('INSERT OR IGNORE INTO proactive_events VALUES(?,?,?,?,?,?,?,?,?)').run(randomUUID(),c.id,p.key,p.title,p.due,p.at,p.evidence,0,'pending');
-    }store.db.exec('COMMIT');return {created};}catch(error){store.db.exec('ROLLBACK');throw error;}
+      if(settings){
+        const current=store.settings();
+        if(settings.player)current.player=settings.player;
+        if(settings.api)current.api={...current.api,...settings.api};
+        if(settings.pricing)current.pricing=settings.pricing;
+        if(settings.pricingWindows)current.pricingWindows=settings.pricingWindows;
+        store.saveSettings(current);
+      }
+    }store.db.exec('COMMIT');return {created,settings:Boolean(settings)};}catch(error){store.db.exec('ROLLBACK');throw error;}
   }
   return {exportData,preview,importData};
 }
